@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <title>도트 이미지 변환기</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #111;
+      color: #fff;
+      text-align: center;
+      padding: 20px;
+    }
+
+    canvas {
+      border: 1px solid #444;
+      margin-top: 20px;
+      max-width: 100%;
+    }
+
+    input, button {
+      margin: 10px;
+      padding: 8px;
+      font-size: 14px;
+    }
+
+    .controls {
+      margin-top: 10px;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>이미지 → 도트 변환기</h1>
+
+  <input type="file" id="imageInput" accept="image/*" />
+
+  <div class="controls">
+    <label>
+      도트 크기:
+      <input type="range" id="pixelSize" min="2" max="20" value="8">
+    </label>
+  </div>
+
+  <br>
+  <canvas id="canvas"></canvas>
+
+  <br>
+  <button id="pngBtn">PNG 다운로드</button>
+  <button id="jpgBtn">JPG 다운로드</button>
+
+  <script>
+    const imageInput = document.getElementById("imageInput");
+    const canvas = document.getElementById("canvas");
+    const ctx = canvas.getContext("2d");
+    const pixelSizeInput = document.getElementById("pixelSize");
+
+    const pngBtn = document.getElementById("pngBtn");
+    const jpgBtn = document.getElementById("jpgBtn");
+
+    let img = new Image();
+
+    imageInput.addEventListener("change", () => {
+      const file = imageInput.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = () => {
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+
+    img.onload = () => {
+      drawDotImage();
+    };
+
+    pixelSizeInput.addEventListener("input", () => {
+      if (img.src) drawDotImage();
+    });
+
+    function drawDotImage() {
+      const pixelSize = parseInt(pixelSizeInput.value);
+
+      // 최대 폭 제한 (비율 유지)
+      const maxWidth = 900;
+      const scale = Math.min(1, maxWidth / img.width);
+
+      canvas.width = Math.floor(img.width * scale);
+      canvas.height = Math.floor(img.height * scale);
+
+      const tempCanvas = document.createElement("canvas");
+      const tempCtx = tempCanvas.getContext("2d");
+
+      tempCanvas.width = canvas.width;
+      tempCanvas.height = canvas.height;
+
+      tempCtx.drawImage(img, 0, 0, tempCanvas.width, tempCanvas.height);
+
+      const imageData = tempCtx.getImageData(
+        0, 0, tempCanvas.width, tempCanvas.height
+      ).data;
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      for (let y = 0; y < canvas.height; y += pixelSize) {
+        for (let x = 0; x < canvas.width; x += pixelSize) {
+          const index = (y * canvas.width + x) * 4;
+
+          const r = imageData[index];
+          const g = imageData[index + 1];
+          const b = imageData[index + 2];
+
+          ctx.fillStyle = `rgb(${r},${g},${b})`;
+          ctx.fillRect(x, y, pixelSize, pixelSize);
+        }
+      }
+    }
+
+    function downloadImage(type) {
+      if (!img.src) {
+        alert("먼저 이미지를 업로드하세요.");
+        return;
+      }
+
+      const ext = type === "png" ? "png" : "jpg";
+      const mime = type === "png" ? "image/png" : "image/jpeg";
+
+      const fileName = prompt(
+        `저장할 파일 이름을 입력하세요 (확장자 제외):`,
+        "dot_image"
+      );
+      if (!fileName) return;
+
+      const link = document.createElement("a");
+      link.download = `${fileName}.${ext}`;
+      link.href = canvas.toDataURL(mime, 0.95);
+      link.click();
+    }
+
+    pngBtn.addEventListener("click", () => downloadImage("png"));
+    jpgBtn.addEventListener("click", () => downloadImage("jpg"));
+  </script>
+
+</body>
+</html>
